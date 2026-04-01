@@ -14,22 +14,25 @@ function App() {
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
-  const [filter, setFilter] = useState("All");  
+  const [filter, setFilter] = useState("All");
 
-  // Fetch all expenses
-  useEffect(() => {
-    fetchExpenses();
-  }, []);
+// Load expenses from localStorage
+useEffect(() => {
+  const storedExpenses = localStorage.getItem("expenses");
+  if (storedExpenses) {
+    setExpenses(JSON.parse(storedExpenses));
+  }
+}, []);
 
-  const fetchExpenses = () => {
-    fetch("http://127.0.0.1:8000/api/expenses/")
-      .then((res) => res.json())
-      .then((data) => setExpenses(data));
-  };
+// Save expenses to localStorage
+useEffect(() => {
+  localStorage.setItem("expenses", JSON.stringify(expenses));
+}, [expenses]);
+
 
   // Add new expense
   const addExpense = () => {
-    fetch("http://127.0.0.1:8000/api/expenses/", {
+    fetch("https://expense-tracker-vm1h.onrender.com/api/expenses/", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -39,113 +42,116 @@ function App() {
         amount,
         category,
       }),
-    }).then(() => { 
-      fetchExpenses();
+    }).then(() => {
       setTitle("");
       setAmount("");
       setCategory("");
     });
   };
 
-  // Delete expense
+  // ✅ FIXED DELETE FUNCTION
   const deleteExpense = (id) => {
-    fetch(`http://127.0.0.1:8000/api/expenses/${id}/`, {
+    fetch(`https://expense-tracker-vm1h.onrender.com/api/expenses/${id}/`, {
       method: "DELETE",
-    }).then(() => fetchExpenses());
+    })
+      .catch((err) => console.error(err));
   };
 
   const totalAmount = expenses.reduce((sum, expense) => {
-  return sum + parseFloat(expense.amount);
-}, 0);
+    return sum + parseFloat(expense.amount);
+  }, 0);
 
-const categoryData = {};
+  const categoryData = {};
 
-expenses.forEach((expense) => {
-  if (!categoryData[expense.category]) {
-    categoryData[expense.category] = 0;
-  }
-  categoryData[expense.category] += parseFloat(expense.amount);
-});
+  expenses.forEach((expense) => {
+    if (!categoryData[expense.category]) {
+      categoryData[expense.category] = 0;
+    }
+    categoryData[expense.category] += parseFloat(expense.amount);
+  });
 
-const data = {
-  labels: Object.keys(categoryData),
-  datasets: [
-    {
-      label: "Expenses",
-      data: Object.values(categoryData),
-    },
-  ],
-};
+  const data = {
+    labels: Object.keys(categoryData),
+    datasets: [
+      {
+        label: "Expenses",
+        data: Object.values(categoryData),
+      },
+    ],
+  };
 
   return (
-  <div style={{ padding: "20px", fontFamily: "Arial", marginBottom: "30px" }}>
-    <h1>Expense Tracker</h1>
-    <h2>Total: ₹{totalAmount}</h2>
-  <div style={{ width: "400px", margin: "20px auto" }}>
-  <Pie data={data} />
-</div>
+    <div style={{ padding: "20px", fontFamily: "Arial", marginBottom: "30px" }}>
+      <h1>Expense Tracker</h1>
+      <h2>Total: ₹{totalAmount}</h2>
 
-<select onChange={(e) => setFilter(e.target.value)}>
-  <option value="All">All</option>
-  <option value="Lifestyle">Lifestyle</option>
-  <option value="Fitness">Fitness</option>
-</select>
+      <div style={{ width: "400px", margin: "20px auto" }}>
+        <Pie data={data} />
+      </div>
 
-    {/* FORM */}
-    <div style={{ marginBottom: "20px" }}>
-      <input
-        placeholder="Title"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        style={{ marginRight: "10px" }}
-      />
-      <input
-        placeholder="Amount"
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-        style={{ marginRight: "10px" }}
-      />
-      <input
-        placeholder="Category"
-        value={category}
-        onChange={(e) => setCategory(e.target.value)}
-        style={{ marginRight: "10px" }}
-      />
+      <select onChange={(e) => setFilter(e.target.value)}>
+        <option value="All">All</option>
+        <option value="Lifestyle">Lifestyle</option>
+        <option value="Fitness">Fitness</option>
+      </select>
 
-      <button onClick={addExpense}>Add Expense</button>
+      {/* FORM */}
+      <div style={{ marginBottom: "20px" }}>
+        <input
+          placeholder="Title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          style={{ marginRight: "10px" }}
+        />
+        <input
+          placeholder="Amount"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          style={{ marginRight: "10px" }}
+        />
+        <input
+          placeholder="Category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          style={{ marginRight: "10px" }}
+        />
+
+        <button onClick={addExpense}>Add Expense</button>
+      </div>
+
+      <hr />
+
+      {/* LIST */}
+      {expenses
+        .filter((expense) => {
+          if (filter === "All") return true;
+          return (
+            expense.category.toLowerCase().trim() ===
+            filter.toLowerCase().trim()
+          );
+        })
+        .map((expense) => (
+          <div
+            key={expense.id}
+            style={{
+              border: "1px solid #ccc",
+              padding: "10px",
+              marginTop: "10px",
+              borderRadius: "5px",
+            }}
+          >
+            <p>
+              <strong>{expense.title}</strong> - ₹{expense.amount}
+            </p>
+            <button
+              onClick={() => deleteExpense(expense.id)}
+              style={{ background: "red", color: "white" }}
+            >
+              Delete
+            </button>
+          </div>
+        ))}
     </div>
-
-    <hr />
-
-    {/* LIST */}
- {expenses
-  .filter((expense) => {
-    if (filter === "All") return true;
-    return expense.category.toLowerCase().trim() === filter.toLowerCase().trim();
-  })
-  .map((expense) => (
-    <div
-      key={expense.id}
-      style={{
-        border: "1px solid #ccc",
-        padding: "10px",
-        marginTop: "10px",
-        borderRadius: "5px",
-      }}
-    >
-      <p>
-        <strong>{expense.title}</strong> - ₹{expense.amount}
-      </p>
-      <button
-        onClick={() => deleteExpense(expense.id)}
-        style={{ background: "red", color: "white" }}
-      >
-        Delete
-      </button>
-    </div>
-  ))}
-
-  </div>
   );
 }
 
